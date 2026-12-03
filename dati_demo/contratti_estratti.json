@@ -1,0 +1,254 @@
+[
+  {
+    "id_contratto": "118/2026",
+    "tipo_documento": "contratto",
+    "contratto_base": null,
+    "cliente": "ROMAN S.r.l.",
+    "piva": "01924980662",
+    "data_documento": "2026-02-13",
+    "schemi": [
+      "ISO 27001",
+      "ISO 27017",
+      "ISO 27018",
+      "ISO 9001"
+    ],
+    "giorni_pagamento": 30,
+    "iban": "IT20M3609201600331554475736",
+    "righe": [
+      {
+        "codice": "IMPL-1",
+        "descrizione": "Implementazione certificazioni - 50% all'Onboarding",
+        "percentuale": 50,
+        "importo_imponibile": 3000,
+        "trigger": {
+          "tipo": "milestone_con_scadenza",
+          "milestone": "onboarding",
+          "data_limite": "2026-07-31"
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "IMPL-2",
+        "descrizione": "Implementazione certificazioni - 50% a conclusione Audit Interno",
+        "percentuale": 50,
+        "importo_imponibile": 3000,
+        "trigger": {
+          "tipo": "milestone_con_scadenza",
+          "milestone": "audit_interno_concluso",
+          "data_limite": "2026-12-31"
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "MANT-2",
+        "descrizione": "Mantenimento - Anno 2",
+        "percentuale": null,
+        "importo_imponibile": 3500,
+        "trigger": {
+          "tipo": "relativo_a_fattura",
+          "riferimento": "prima_fattura_impl",
+          "mesi": 12
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "MANT-3",
+        "descrizione": "Mantenimento - Anno 3",
+        "percentuale": null,
+        "importo_imponibile": 3500,
+        "trigger": {
+          "tipo": "relativo_a_fattura",
+          "riferimento": "prima_fattura_impl",
+          "mesi": 24
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      }
+    ],
+    "recesso": {
+      "tipo": "intero_corrispettivo",
+      "preavviso_giorni": 90
+    },
+    "anomalie": [
+      "Mantenimento ancorato alla PRIMA fattura di implementazione (negli altri contratti: all'ULTIMA).",
+      "Le tranche di implementazione hanno una scadenza massima (31/07/2026 e 31/12/2026): la fattura va emessa anche se la milestone non e' conclusa."
+    ]
+  },
+  {
+    "id_contratto": "140/2024",
+    "tipo_documento": "contratto",
+    "contratto_base": null,
+    "cliente": "SPURGHIQUA S.r.l.",
+    "piva": "12457120234",
+    "data_documento": "2024-12-20",
+    "schemi": [
+      "ISO 27001"
+    ],
+    "giorni_pagamento": 30,
+    "iban": "IT20M3609201600331554475736",
+    "righe": [
+      {
+        "codice": "IMPL-1",
+        "descrizione": "Implementazione ISO 27001 - 25% alla firma",
+        "percentuale": 25,
+        "importo_imponibile": 1000,
+        "trigger": {
+          "tipo": "firma"
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "IMPL-2",
+        "descrizione": "Implementazione ISO 27001 - 50% a Raccolta documentale e evidenze",
+        "percentuale": 50,
+        "importo_imponibile": 2000,
+        "trigger": {
+          "tipo": "milestone",
+          "milestone": "raccolta_evidenze"
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "IMPL-3",
+        "descrizione": "Implementazione ISO 27001 - 25% a conclusione Audit Interno",
+        "percentuale": 25,
+        "importo_imponibile": 1000,
+        "trigger": {
+          "tipo": "milestone",
+          "milestone": "audit_interno_concluso"
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "MANT-2",
+        "descrizione": "Mantenimento - Anno 2",
+        "percentuale": null,
+        "importo_imponibile": 2500,
+        "trigger": {
+          "tipo": "relativo_a_fattura",
+          "riferimento": "ultima_fattura_impl",
+          "mesi": 12
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "MANT-3",
+        "descrizione": "Mantenimento - Anno 3",
+        "percentuale": null,
+        "importo_imponibile": 2500,
+        "trigger": {
+          "tipo": "relativo_a_fattura",
+          "riferimento": "ultima_fattura_impl",
+          "mesi": 24
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      }
+    ],
+    "recesso": {
+      "tipo": "solo_anno_in_corso",
+      "preavviso_giorni": null
+    },
+    "anomalie": [
+      "Firmatario discordante: 'Umberto Pio' nell'intestazione, 'Umberto Ligorio' nel blocco firma.",
+      "Recesso: dovuto solo il corrispettivo dell'anno in corso (diverso da Roman e Digiweb)."
+    ]
+  },
+  {
+    "id_contratto": "163/2025",
+    "tipo_documento": "contratto",
+    "contratto_base": null,
+    "cliente": "DIGIWEB S.r.l.",
+    "piva": "03099890166",
+    "data_documento": "2025-06-12",
+    "schemi": [
+      "ISO 27001"
+    ],
+    "giorni_pagamento": 30,
+    "iban": "IT20M3609201600331554475736",
+    "righe": [
+      {
+        "codice": "IMPL-1",
+        "descrizione": "Implementazione ISO 27001 - 50% alla firma",
+        "percentuale": 50,
+        "importo_imponibile": 1500,
+        "trigger": {
+          "tipo": "firma"
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "IMPL-2",
+        "descrizione": "Implementazione ISO 27001 - 50% a conclusione Audit Interno",
+        "percentuale": 50,
+        "importo_imponibile": 1500,
+        "trigger": {
+          "tipo": "milestone",
+          "milestone": "audit_interno_concluso"
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "MANT-2",
+        "descrizione": "Mantenimento - Anno 2",
+        "percentuale": null,
+        "importo_imponibile": 1700,
+        "trigger": {
+          "tipo": "relativo_a_fattura",
+          "riferimento": "ultima_fattura_impl",
+          "mesi": 12
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      },
+      {
+        "codice": "MANT-3",
+        "descrizione": "Mantenimento - Anno 3",
+        "percentuale": null,
+        "importo_imponibile": 1700,
+        "trigger": {
+          "tipo": "relativo_a_fattura",
+          "riferimento": "ultima_fattura_impl",
+          "mesi": 24
+        },
+        "clausola": "Modulo di Offerta, art. 5"
+      }
+    ],
+    "recesso": {
+      "tipo": "intero_corrispettivo",
+      "preavviso_giorni": 90
+    },
+    "anomalie": []
+  },
+  {
+    "id_contratto": "132/2024-ADD1",
+    "tipo_documento": "addendum",
+    "contratto_base": "132/2024",
+    "cliente": "Settaggiosicuro S.r.l.",
+    "piva": "00098733215",
+    "data_documento": "2025-10-28",
+    "schemi": [
+      "ISO 27001"
+    ],
+    "giorni_pagamento": 30,
+    "iban": "IT20M3609201600331554475736",
+    "righe": [
+      {
+        "codice": "SERV3-1",
+        "descrizione": "Servizio 3 - Assistenza all'audit di terza parte (100% alla firma)",
+        "percentuale": 100,
+        "importo_imponibile": 700,
+        "trigger": {
+          "tipo": "firma"
+        },
+        "clausola": "Addendum al Modulo di Offerta n. 132/2024"
+      }
+    ],
+    "recesso": {
+      "tipo": "altro",
+      "preavviso_giorni": null
+    },
+    "anomalie": [
+      "Contratto base 132/2024 non fornito: eventuali altre tranche o mantenimento non sono visibili.",
+      "L'addendum richiama Allegati A e B non presenti nel file.",
+      "Testo troncato nella clausola di sottoscrizione ('firmato da entrambe le Part')."
+    ]
+  }
+]

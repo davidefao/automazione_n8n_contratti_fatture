@@ -1,0 +1,450 @@
+{
+  "name": "Complaion - Fatturazione attiva da contratti (demo)",
+  "nodes": [
+    {
+      "id": "f5959b4e-7cd5-4f43-b1bd-2109f2cbff66",
+      "name": "Avvia",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b8ec4c76-00b2-4367-9138-5a279b0b458d",
+      "name": "Configurazione",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// ============================================================\n// CONFIGURAZIONE  (unico punto da modificare per cambiare modalità)\n// ============================================================\nconst CONFIG = {\n  // 'demo' = usa i 4 contratti già estratti (nessuna chiave necessaria)\n  // 'live' = legge i PDF dalla cartella /files/contratti e li fa estrarre a Claude\n  modo: 'demo',\n\n  // Solo per modo 'live': la TUA chiave API Anthropic (non condividerla mai)\n  anthropic_api_key: '',\n  modello: 'claude-sonnet-5-5',\n\n  // Data di riferimento per i controlli (scadenze, ritardi). Vuoto = oggi.\n  // Nella demo è fissata per avere sempre gli stessi risultati.\n  oggi: '2026-12-02',\n\n  iva_percentuale: 22,            // i contratti dicono solo \"+ IVA\"\n  giorni_soglia_sollecito: 10,    // oltre questi giorni di ritardo -> PEC (art. 7.3 condizioni generali)\n  giorni_preavviso_scadenza: 30   // avviso se una scadenza massima di fatturazione è entro N giorni\n};\n\nif (!CONFIG.oggi) CONFIG.oggi = new Date().toISOString().slice(0, 10);\nreturn [{ json: CONFIG }];\n"
+      }
+    },
+    {
+      "id": "7ed895a7-fe81-44e5-aa04-9a8fd5ceebff",
+      "name": "Dati di input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// ============================================================\n// DATI DI INPUT (demo) - in produzione si sostituiscono con le fonti reali:\n//  - eventi            -> piattaforma di progetto / CRM / email (firma, milestone)\n//  - fatture_emesse    -> export o API di Sibil\n//  - movimenti         -> estratto conto bancario (CSV / CAMT / open banking)\n// Gli stessi dati sono nei file CSV della cartella \"dati_demo\".\n// ============================================================\nconst eventi = [\n  {\n    \"id_contratto\": \"118/2026\",\n    \"evento\": \"firma_ricevuta\",\n    \"data\": \"2026-02-16\"\n  },\n  {\n    \"id_contratto\": \"118/2026\",\n    \"evento\": \"onboarding\",\n    \"data\": \"2026-03-10\"\n  },\n  {\n    \"id_contratto\": \"140/2024\",\n    \"evento\": \"firma_ricevuta\",\n    \"data\": \"2024-12-23\"\n  },\n  {\n    \"id_contratto\": \"140/2024\",\n    \"evento\": \"raccolta_evidenze\",\n    \"data\": \"2025-03-14\"\n  },\n  {\n    \"id_contratto\": \"140/2024\",\n    \"evento\": \"audit_interno_concluso\",\n    \"data\": \"2025-06-20\"\n  },\n  {\n    \"id_contratto\": \"163/2025\",\n    \"evento\": \"firma_ricevuta\",\n    \"data\": \"2025-06-16\"\n  },\n  {\n    \"id_contratto\": \"163/2025\",\n    \"evento\": \"audit_interno_concluso\",\n    \"data\": \"2026-10-27\"\n  },\n  {\n    \"id_contratto\": \"132/2024-ADD1\",\n    \"evento\": \"firma_ricevuta\",\n    \"data\": \"2025-10-30\"\n  }\n];\n\nconst fatture_emesse = [\n  {\n    \"numero\": \"FT-2024-118\",\n    \"data_emissione\": \"2024-12-23\",\n    \"piva_cliente\": \"12457120234\",\n    \"cliente\": \"SPURGHIQUA S.r.l.\",\n    \"descrizione\": \"Implementazione ISO 27001 - 1/3 (rif. contratto 140/2024)\",\n    \"imponibile\": 1000,\n    \"iva\": 220.0,\n    \"totale\": 1220.0\n  },\n  {\n    \"numero\": \"FT-2025-029\",\n    \"data_emissione\": \"2025-03-17\",\n    \"piva_cliente\": \"12457120234\",\n    \"cliente\": \"SPURGHIQUA S.r.l.\",\n    \"descrizione\": \"Implementazione ISO 27001 - 2/3 (rif. contratto 140/2024)\",\n    \"imponibile\": 2000,\n    \"iva\": 440.0,\n    \"totale\": 2440.0\n  },\n  {\n    \"numero\": \"FT-2025-070\",\n    \"data_emissione\": \"2025-06-17\",\n    \"piva_cliente\": \"03099890166\",\n    \"cliente\": \"DIGIWEB S.r.l.\",\n    \"descrizione\": \"Implementazione ISO 27001 - 50% (rif. contratto 163/2025)\",\n    \"imponibile\": 1500,\n    \"iva\": 330.0,\n    \"totale\": 1830.0\n  },\n  {\n    \"numero\": \"FT-2025-061\",\n    \"data_emissione\": \"2025-06-24\",\n    \"piva_cliente\": \"12457120234\",\n    \"cliente\": \"SPURGHIQUA S.r.l.\",\n    \"descrizione\": \"Implementazione ISO 27001 - 3/3 (rif. contratto 140/2024)\",\n    \"imponibile\": 1000,\n    \"iva\": 220.0,\n    \"totale\": 1220.0\n  },\n  {\n    \"numero\": \"FT-2025-118\",\n    \"data_emissione\": \"2025-10-31\",\n    \"piva_cliente\": \"00098733215\",\n    \"cliente\": \"Settaggiosicuro S.r.l.\",\n    \"descrizione\": \"Assistenza audit terza parte (rif. 132/2024)\",\n    \"imponibile\": 700,\n    \"iva\": 154.0,\n    \"totale\": 854.0\n  },\n  {\n    \"numero\": \"FT-2026-014\",\n    \"data_emissione\": \"2026-03-12\",\n    \"piva_cliente\": \"01924980662\",\n    \"cliente\": \"ROMAN S.r.l.\",\n    \"descrizione\": \"Implementazione certificazioni - acconto 50% (rif. contratto 118/2026)\",\n    \"imponibile\": 3000,\n    \"iva\": 660.0,\n    \"totale\": 3660.0\n  },\n  {\n    \"numero\": \"FT-2026-131\",\n    \"data_emissione\": \"2026-10-30\",\n    \"piva_cliente\": \"03099890166\",\n    \"cliente\": \"DIGIWEB S.r.l.\",\n    \"descrizione\": \"Implementazione ISO 27001 - saldo (rif. contratto 163/2025)\",\n    \"imponibile\": 1350,\n    \"iva\": 297.0,\n    \"totale\": 1647.0\n  }\n];\n\nconst movimenti = [\n  {\n    \"id_mov\": \"MOV-001\",\n    \"data\": \"2026-04-09\",\n    \"importo\": 3660.0,\n    \"ordinante\": \"ROMAN SRL\",\n    \"causale\": \"Bonifico fattura FT-2026-014\"\n  },\n  {\n    \"id_mov\": \"MOV-002\",\n    \"data\": \"2025-01-20\",\n    \"importo\": 1220.0,\n    \"ordinante\": \"SPURGHIQUA SRL\",\n    \"causale\": \"Pagamento FT-2024-118\"\n  },\n  {\n    \"id_mov\": \"MOV-003\",\n    \"data\": \"2025-05-02\",\n    \"importo\": 2440.0,\n    \"ordinante\": \"SPURGHIQUA SRL\",\n    \"causale\": \"Saldo fattura FT-2025-029\"\n  },\n  {\n    \"id_mov\": \"MOV-004\",\n    \"data\": \"2025-07-10\",\n    \"importo\": 1000.0,\n    \"ordinante\": \"DIGIWEB SRL\",\n    \"causale\": \"Pagamento FT-2025-070 (1/2)\"\n  },\n  {\n    \"id_mov\": \"MOV-005\",\n    \"data\": \"2025-11-12\",\n    \"importo\": 854.0,\n    \"ordinante\": \"SETTAGGIO SICURO S.R.L.\",\n    \"causale\": \"Saldo fattura ottobre\"\n  },\n  {\n    \"id_mov\": \"MOV-006\",\n    \"data\": \"2025-09-03\",\n    \"importo\": 500.0,\n    \"ordinante\": \"ACME SERVICES SRL\",\n    \"causale\": \"Acconto progetto\"\n  },\n  {\n    \"id_mov\": \"MOV-007\",\n    \"data\": \"2025-08-05\",\n    \"importo\": 830.0,\n    \"ordinante\": \"DIGIWEB SRL\",\n    \"causale\": \"Saldo FT-2025-070\"\n  },\n  {\n    \"id_mov\": \"MOV-008\",\n    \"data\": \"2025-07-20\",\n    \"importo\": 600.0,\n    \"ordinante\": \"SPURGHIQUA SRL\",\n    \"causale\": \"Acconto FT-2025-061\"\n  }\n];\n\nreturn [{ json: { eventi, fatture_emesse, movimenti } }];\n"
+      }
+    },
+    {
+      "id": "e8247f87-1822-402d-ba8f-019b0ec203b0",
+      "name": "Modo live?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "d8e99e6a-489b-489f-95db-667b4034ea59",
+              "leftValue": "={{ $('Configurazione').first().json.modo }}",
+              "rightValue": "live",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0b6399f7-fcab-4d01-8329-c750c7aaa3a3",
+      "name": "Leggi PDF contratti",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        900,
+        140
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/files/contratti/*.pdf",
+        "options": {}
+      }
+    },
+    {
+      "id": "b56e82e5-51f3-46c2-8289-6999499eb8c6",
+      "name": "Estrazione con Claude",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        140
+      ],
+      "parameters": {
+        "jsCode": "// ============================================================\n// ESTRAZIONE CON CLAUDE (solo modo live)\n// Per ogni PDF letto dal nodo precedente chiama l'API di Claude e\n// restituisce lo stesso JSON dei \"Contratti demo\".\n// ============================================================\nconst cfg = $('Configurazione').first().json;\nif (!cfg.anthropic_api_key) {\n  throw new Error('Modo live: inserisci la tua anthropic_api_key nel nodo \"Configurazione\".');\n}\n\nconst PROMPT =\n  'Estrai i dati da questo contratto o addendum di servizi di Complaion S.r.l. (il Fornitore). ' +\n  'Rispondi SOLO con un oggetto JSON valido, senza testo prima o dopo e senza backtick, con questa struttura: ' +\n  '{\"id_contratto\": \"numero/anno del Modulo di Offerta (per un addendum aggiungi il suffisso -ADD1)\", ' +\n  '\"tipo_documento\": \"contratto\" oppure \"addendum\", \"contratto_base\": \"numero del contratto base se addendum, altrimenti null\", ' +\n  '\"cliente\": \"ragione sociale\", \"piva\": \"solo cifre\", \"data_documento\": \"YYYY-MM-DD\", ' +\n  '\"schemi\": [\"ISO ...\"], \"giorni_pagamento\": numero, \"iban\": \"IBAN del Fornitore\", ' +\n  '\"righe\": [{\"codice\": \"IMPL-1, IMPL-2.. per implementazione; MANT-2, MANT-3 per le annualita di mantenimento; SERV3-1 per altri servizi\", ' +\n  '\"descrizione\": \"...\", \"percentuale\": numero o null, \"importo_imponibile\": numero senza IVA, \"clausola\": \"articolo di riferimento\", ' +\n  '\"trigger\": {\"tipo\": \"...\", \"milestone\": \"...\", \"data_limite\": \"YYYY-MM-DD\", \"riferimento\": \"...\", \"mesi\": numero}}], ' +\n  '\"recesso\": {\"tipo\": \"intero_corrispettivo\" oppure \"solo_anno_in_corso\" oppure \"altro\", \"preavviso_giorni\": numero o null}, ' +\n  '\"anomalie\": [\"...\"]}. ' +\n  'TIPI DI TRIGGER: \"firma\" = si fattura alla firma del contratto. ' +\n  '\"milestone\" = si fattura al raggiungimento di una milestone (milestone: onboarding | raccolta_evidenze | audit_interno_concluso). ' +\n  '\"milestone_con_scadenza\" = come milestone ma con data_limite oltre la quale si fattura comunque. ' +\n  '\"relativo_a_fattura\" = si fattura dopo \"mesi\" mesi da una fattura precedente (riferimento: prima_fattura_impl oppure ultima_fattura_impl). ' +\n  'Crea una riga per ogni singola fattura prevista, comprese le annualita di mantenimento. ' +\n  'In \"anomalie\" elenca incongruenze, dati mancanti, allegati citati ma assenti, testo troncato, nomi dei firmatari discordanti. ' +\n  'Non inventare: se un dato manca usa null e segnalalo in anomalie.';\n\nconst items = $input.all();\nconst out = [];\nfor (let i = 0; i < items.length; i++) {\n  const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n  const resp = await this.helpers.httpRequest({\n    method: 'POST',\n    url: 'https://api.anthropic.com/v1/messages',\n    headers: {\n      'x-api-key': cfg.anthropic_api_key,\n      'anthropic-version': '2023-06-01',\n      'content-type': 'application/json'\n    },\n    body: {\n      model: cfg.modello,\n      max_tokens: 4000,\n      messages: [{\n        role: 'user',\n        content: [\n          { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: buf.toString('base64') } },\n          { type: 'text', text: PROMPT }\n        ]\n      }]\n    },\n    json: true\n  });\n  const text = (resp.content || []).filter(b => b.type === 'text').map(b => b.text).join('');\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  if (!m) throw new Error('Risposta di Claude senza JSON per il file ' + (items[i].binary?.data?.fileName || i));\n  const parsed = JSON.parse(m[0]);\n  parsed._file = items[i].binary?.data?.fileName || '';\n  out.push({ json: parsed });\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "122072aa-7a72-4e05-96a3-56fbfb587a37",
+      "name": "Contratti demo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        460
+      ],
+      "parameters": {
+        "jsCode": "// ============================================================\n// CONTRATTI DEMO: i 4 contratti già estratti (stesso formato JSON che\n// produce il nodo \"Estrazione con Claude\" in modo live).\n// Un item per contratto. Ogni riga = una fattura prevista.\n// ============================================================\nconst contratti = [\n  {\n    \"id_contratto\": \"118/2026\",\n    \"tipo_documento\": \"contratto\",\n    \"contratto_base\": null,\n    \"cliente\": \"ROMAN S.r.l.\",\n    \"piva\": \"01924980662\",\n    \"data_documento\": \"2026-02-13\",\n    \"schemi\": [\n      \"ISO 27001\",\n      \"ISO 27017\",\n      \"ISO 27018\",\n      \"ISO 9001\"\n    ],\n    \"giorni_pagamento\": 30,\n    \"iban\": \"IT20M3609201600331554475736\",\n    \"righe\": [\n      {\n        \"codice\": \"IMPL-1\",\n        \"descrizione\": \"Implementazione certificazioni - 50% all'Onboarding\",\n        \"percentuale\": 50,\n        \"importo_imponibile\": 3000,\n        \"trigger\": {\n          \"tipo\": \"milestone_con_scadenza\",\n          \"milestone\": \"onboarding\",\n          \"data_limite\": \"2026-07-31\"\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"IMPL-2\",\n        \"descrizione\": \"Implementazione certificazioni - 50% a conclusione Audit Interno\",\n        \"percentuale\": 50,\n        \"importo_imponibile\": 3000,\n        \"trigger\": {\n          \"tipo\": \"milestone_con_scadenza\",\n          \"milestone\": \"audit_interno_concluso\",\n          \"data_limite\": \"2026-12-31\"\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"MANT-2\",\n        \"descrizione\": \"Mantenimento - Anno 2\",\n        \"percentuale\": null,\n        \"importo_imponibile\": 3500,\n        \"trigger\": {\n          \"tipo\": \"relativo_a_fattura\",\n          \"riferimento\": \"prima_fattura_impl\",\n          \"mesi\": 12\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"MANT-3\",\n        \"descrizione\": \"Mantenimento - Anno 3\",\n        \"percentuale\": null,\n        \"importo_imponibile\": 3500,\n        \"trigger\": {\n          \"tipo\": \"relativo_a_fattura\",\n          \"riferimento\": \"prima_fattura_impl\",\n          \"mesi\": 24\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      }\n    ],\n    \"recesso\": {\n      \"tipo\": \"intero_corrispettivo\",\n      \"preavviso_giorni\": 90\n    },\n    \"anomalie\": [\n      \"Mantenimento ancorato alla PRIMA fattura di implementazione (negli altri contratti: all'ULTIMA).\",\n      \"Le tranche di implementazione hanno una scadenza massima (31/07/2026 e 31/12/2026): la fattura va emessa anche se la milestone non e' conclusa.\"\n    ]\n  },\n  {\n    \"id_contratto\": \"140/2024\",\n    \"tipo_documento\": \"contratto\",\n    \"contratto_base\": null,\n    \"cliente\": \"SPURGHIQUA S.r.l.\",\n    \"piva\": \"12457120234\",\n    \"data_documento\": \"2024-12-20\",\n    \"schemi\": [\n      \"ISO 27001\"\n    ],\n    \"giorni_pagamento\": 30,\n    \"iban\": \"IT20M3609201600331554475736\",\n    \"righe\": [\n      {\n        \"codice\": \"IMPL-1\",\n        \"descrizione\": \"Implementazione ISO 27001 - 25% alla firma\",\n        \"percentuale\": 25,\n        \"importo_imponibile\": 1000,\n        \"trigger\": {\n          \"tipo\": \"firma\"\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"IMPL-2\",\n        \"descrizione\": \"Implementazione ISO 27001 - 50% a Raccolta documentale e evidenze\",\n        \"percentuale\": 50,\n        \"importo_imponibile\": 2000,\n        \"trigger\": {\n          \"tipo\": \"milestone\",\n          \"milestone\": \"raccolta_evidenze\"\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"IMPL-3\",\n        \"descrizione\": \"Implementazione ISO 27001 - 25% a conclusione Audit Interno\",\n        \"percentuale\": 25,\n        \"importo_imponibile\": 1000,\n        \"trigger\": {\n          \"tipo\": \"milestone\",\n          \"milestone\": \"audit_interno_concluso\"\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"MANT-2\",\n        \"descrizione\": \"Mantenimento - Anno 2\",\n        \"percentuale\": null,\n        \"importo_imponibile\": 2500,\n        \"trigger\": {\n          \"tipo\": \"relativo_a_fattura\",\n          \"riferimento\": \"ultima_fattura_impl\",\n          \"mesi\": 12\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"MANT-3\",\n        \"descrizione\": \"Mantenimento - Anno 3\",\n        \"percentuale\": null,\n        \"importo_imponibile\": 2500,\n        \"trigger\": {\n          \"tipo\": \"relativo_a_fattura\",\n          \"riferimento\": \"ultima_fattura_impl\",\n          \"mesi\": 24\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      }\n    ],\n    \"recesso\": {\n      \"tipo\": \"solo_anno_in_corso\",\n      \"preavviso_giorni\": null\n    },\n    \"anomalie\": [\n      \"Firmatario discordante: 'Umberto Pio' nell'intestazione, 'Umberto Ligorio' nel blocco firma.\",\n      \"Recesso: dovuto solo il corrispettivo dell'anno in corso (diverso da Roman e Digiweb).\"\n    ]\n  },\n  {\n    \"id_contratto\": \"163/2025\",\n    \"tipo_documento\": \"contratto\",\n    \"contratto_base\": null,\n    \"cliente\": \"DIGIWEB S.r.l.\",\n    \"piva\": \"03099890166\",\n    \"data_documento\": \"2025-06-12\",\n    \"schemi\": [\n      \"ISO 27001\"\n    ],\n    \"giorni_pagamento\": 30,\n    \"iban\": \"IT20M3609201600331554475736\",\n    \"righe\": [\n      {\n        \"codice\": \"IMPL-1\",\n        \"descrizione\": \"Implementazione ISO 27001 - 50% alla firma\",\n        \"percentuale\": 50,\n        \"importo_imponibile\": 1500,\n        \"trigger\": {\n          \"tipo\": \"firma\"\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"IMPL-2\",\n        \"descrizione\": \"Implementazione ISO 27001 - 50% a conclusione Audit Interno\",\n        \"percentuale\": 50,\n        \"importo_imponibile\": 1500,\n        \"trigger\": {\n          \"tipo\": \"milestone\",\n          \"milestone\": \"audit_interno_concluso\"\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"MANT-2\",\n        \"descrizione\": \"Mantenimento - Anno 2\",\n        \"percentuale\": null,\n        \"importo_imponibile\": 1700,\n        \"trigger\": {\n          \"tipo\": \"relativo_a_fattura\",\n          \"riferimento\": \"ultima_fattura_impl\",\n          \"mesi\": 12\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      },\n      {\n        \"codice\": \"MANT-3\",\n        \"descrizione\": \"Mantenimento - Anno 3\",\n        \"percentuale\": null,\n        \"importo_imponibile\": 1700,\n        \"trigger\": {\n          \"tipo\": \"relativo_a_fattura\",\n          \"riferimento\": \"ultima_fattura_impl\",\n          \"mesi\": 24\n        },\n        \"clausola\": \"Modulo di Offerta, art. 5\"\n      }\n    ],\n    \"recesso\": {\n      \"tipo\": \"intero_corrispettivo\",\n      \"preavviso_giorni\": 90\n    },\n    \"anomalie\": []\n  },\n  {\n    \"id_contratto\": \"132/2024-ADD1\",\n    \"tipo_documento\": \"addendum\",\n    \"contratto_base\": \"132/2024\",\n    \"cliente\": \"Settaggiosicuro S.r.l.\",\n    \"piva\": \"00098733215\",\n    \"data_documento\": \"2025-10-28\",\n    \"schemi\": [\n      \"ISO 27001\"\n    ],\n    \"giorni_pagamento\": 30,\n    \"iban\": \"IT20M3609201600331554475736\",\n    \"righe\": [\n      {\n        \"codice\": \"SERV3-1\",\n        \"descrizione\": \"Servizio 3 - Assistenza all'audit di terza parte (100% alla firma)\",\n        \"percentuale\": 100,\n        \"importo_imponibile\": 700,\n        \"trigger\": {\n          \"tipo\": \"firma\"\n        },\n        \"clausola\": \"Addendum al Modulo di Offerta n. 132/2024\"\n      }\n    ],\n    \"recesso\": {\n      \"tipo\": \"altro\",\n      \"preavviso_giorni\": null\n    },\n    \"anomalie\": [\n      \"Contratto base 132/2024 non fornito: eventuali altre tranche o mantenimento non sono visibili.\",\n      \"L'addendum richiama Allegati A e B non presenti nel file.\",\n      \"Testo troncato nella clausola di sottoscrizione ('firmato da entrambe le Part').\"\n    ]\n  }\n];\n\nreturn contratti.map(c => ({ json: c }));\n"
+      }
+    },
+    {
+      "id": "f4f4e4a7-8b7c-4103-bded-1e46efbb2761",
+      "name": "Schedulazione",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// ============================================================\n// SCHEDULAZIONE (logica deterministica, NON usa l'AI)\n// Trasforma i contratti in righe fattura con importi e IVA.\n// ============================================================\nconst cfg = $('Configurazione').first().json;\nconst r2 = x => Math.round((x + Number.EPSILON) * 100) / 100;\nconst cifre = s => String(s || '').replace(/\\D/g, '');\n\nconst righe = [];\nconst anomalie_contratti = [];\nlet idx = 0;\n\nfor (const it of $input.all()) {\n  const c = it.json;\n  const gg = c.giorni_pagamento == null ? 30 : c.giorni_pagamento;\n  if (c.giorni_pagamento == null) anomalie_contratti.push({ id_contratto: c.id_contratto, cliente: c.cliente, anomalia: 'Termini di pagamento non trovati: assunti 30 giorni.' });\n  (c.righe || []).forEach((r, i) => {\n    const iva = r2(r.importo_imponibile * cfg.iva_percentuale / 100);\n    righe.push({\n      idx: idx++, ordine: i,\n      id_contratto: c.id_contratto, cliente: c.cliente, piva: cifre(c.piva), iban: c.iban || '',\n      codice: r.codice, descrizione: r.descrizione, clausola: r.clausola || '',\n      trigger: r.trigger, trigger_tipo: r.trigger.tipo,\n      imponibile: r.importo_imponibile, iva_perc: cfg.iva_percentuale, iva, totale: r2(r.importo_imponibile + iva),\n      giorni_pagamento: gg\n    });\n  });\n  (c.anomalie || []).forEach(a => anomalie_contratti.push({ id_contratto: c.id_contratto, cliente: c.cliente, anomalia: a }));\n}\nreturn [{ json: { righe, anomalie_contratti } }];\n"
+      }
+    },
+    {
+      "id": "618c18f4-2d56-415b-b052-3bbe10a7d18c",
+      "name": "Eventi e fatture",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1580,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// ============================================================\n// EVENTI E FATTURE (logica deterministica)\n// 1) abbina le fatture emesse (export Sibil) alle righe del piano\n// 2) calcola la data di scatto di ognuno dei 4 trigger:\n//    firma | milestone | milestone_con_scadenza | relativo_a_fattura\n// 3) assegna lo stato di emissione di ogni riga\n// ============================================================\nconst cfg = $('Configurazione').first().json;\nconst dati = $('Dati di input').first().json;\nconst { righe, anomalie_contratti } = $input.first().json;\nconst oggi = cfg.oggi;\n\nconst P = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };\nconst F = d => d.toISOString().slice(0, 10);\nconst addMonths = (s, n) => {\n  const d = P(s); const day = d.getUTCDate();\n  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);\n  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();\n  d.setUTCDate(Math.min(day, last)); return F(d);\n};\nconst diff = (a, b) => Math.round((P(a) - P(b)) / 86400000);   // a - b in giorni\nconst cifre = s => String(s || '').replace(/\\D/g, '');\nconst evento = (id, nome) => {\n  const l = (dati.eventi || []).filter(e => e.id_contratto === id && e.evento === nome).map(e => e.data).sort();\n  return l.length ? l[0] : null;\n};\n\nrighe.forEach(r => { r.fattura = null; r.note = []; });\n\n// ---- 1) abbinamento fatture -> righe -------------------------------------\nconst fatture_non_riconducibili = [];\nconst fatture = [...(dati.fatture_emesse || [])].sort((a, b) => String(a.data_emissione).localeCompare(String(b.data_emissione)));\nfor (const f of fatture) {\n  const cand = righe.filter(r => r.piva === cifre(f.piva_cliente) && !r.fattura);\n  if (!cand.length) { fatture_non_riconducibili.push({ ...f, motivo: 'Nessuna riga del piano ancora libera per questo cliente' }); continue; }\n  cand.sort((a, b) => Math.abs(a.imponibile - f.imponibile) - Math.abs(b.imponibile - f.imponibile) || a.idx - b.idx);\n  const best = cand[0];\n  if (Math.abs(best.imponibile - f.imponibile) / best.imponibile > 0.4) {\n    fatture_non_riconducibili.push({ ...f, motivo: 'Importo troppo diverso da qualsiasi riga prevista' }); continue;\n  }\n  best.fattura = { ...f, pagato: 0, incassi: [] };\n  if (Math.abs(best.imponibile - f.imponibile) > 0.01) {\n    best.note.push(`Importo fattura ${f.numero} (${f.imponibile}) diverso dal contratto (${best.imponibile})`);\n  }\n}\n\n// ---- 2) e 3) trigger e stato di emissione --------------------------------\nfor (const r of righe) {\n  const t = r.trigger;\n  let td = null; r.scadenza_massima = null;\n\n  if (t.tipo === 'firma') {\n    td = evento(r.id_contratto, 'firma_ricevuta');\n    if (!td) r.note.push('Manca l\\'evento firma_ricevuta');\n  } else if (t.tipo === 'milestone') {\n    td = evento(r.id_contratto, t.milestone);\n    if (!td) r.note.push(`Milestone \"${t.milestone}\" non ancora raggiunta`);\n  } else if (t.tipo === 'milestone_con_scadenza') {\n    const m = evento(r.id_contratto, t.milestone);\n    r.scadenza_massima = t.data_limite;\n    if (m) { td = m <= t.data_limite ? m : t.data_limite; }\n    else if (t.data_limite <= oggi) { td = t.data_limite; r.note.push('Scadenza massima superata senza milestone: va fatturata comunque'); }\n    else r.note.push(`Milestone \"${t.milestone}\" non raggiunta; scadenza massima ${t.data_limite}`);\n  } else if (t.tipo === 'relativo_a_fattura') {\n    const impl = righe.filter(x => x.id_contratto === r.id_contratto && x.codice.startsWith('IMPL'));\n    const anchor = t.riferimento === 'prima_fattura_impl' ? impl[0] : impl[impl.length - 1];\n    if (anchor && anchor.fattura) td = addMonths(anchor.fattura.data_emissione, t.mesi);\n    else r.note.push('Fattura di riferimento (implementazione) non ancora emessa: data non calcolabile');\n  } else {\n    r.note.push(`Tipo di trigger sconosciuto: ${t.tipo}`);\n  }\n  r.data_trigger = td;\n\n  if (r.fattura) {\n    r.stato_emissione = 'emessa';\n    if (td && diff(r.fattura.data_emissione, td) > 7) r.note.push(`Fattura emessa ${diff(r.fattura.data_emissione, td)} gg dopo il trigger`);\n    if (!td || r.fattura.data_emissione < td) r.note.push('Fattura emessa prima che il trigger contrattuale risulti scattato: verificare');\n  } else if (td && td <= oggi) {\n    r.stato_emissione = 'da_fatturare';\n    r.ritardo_emissione = diff(oggi, td);\n  } else {\n    r.stato_emissione = 'non_ancora_dovuta';\n    if (r.scadenza_massima) {\n      const g = diff(r.scadenza_massima, oggi);\n      if (g >= 0 && g <= cfg.giorni_preavviso_scadenza) r.preavviso_scadenza = g;\n    }\n  }\n}\n\nreturn [{ json: { righe, anomalie_contratti, fatture_non_riconducibili } }];\n"
+      }
+    },
+    {
+      "id": "01d973b8-dfa1-44f6-9646-2c9b3feaeeae",
+      "name": "Incassi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// ============================================================\n// INCASSI: riconciliazione estratto conto <-> fatture emesse\n//  1) numero fattura nella causale            -> abbinamento sicuro\n//  2) nome ordinante + importo = residuo      -> abbinamento probabile\n//  3) altrimenti                               -> \"da verificare\"\n//     (in modo live Claude propone un abbinamento, MAI applicato da solo)\n// ============================================================\nconst cfg = $('Configurazione').first().json;\nconst dati = $('Dati di input').first().json;\nconst { righe, anomalie_contratti, fatture_non_riconducibili } = $input.first().json;\nconst oggi = cfg.oggi;\n\nconst P = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };\nconst F = d => d.toISOString().slice(0, 10);\nconst addDays = (s, n) => { const d = P(s); d.setUTCDate(d.getUTCDate() + n); return F(d); };\nconst diff = (a, b) => Math.round((P(a) - P(b)) / 86400000);\nconst r2 = x => Math.round((x + Number.EPSILON) * 100) / 100;\nconst norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');\nconst nome = s => norm(s).replace(/(srl|spa|sas|snc)$/, '');\nconst stessoNome = (a, b) => { const x = nome(a), y = nome(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };\n\nconst perNumero = {};\nrighe.filter(r => r.fattura).forEach(r => { perNumero[norm(r.fattura.numero)] = r; });\nconst residuo = r => r2(r.fattura.totale - r.fattura.pagato);\n\nconst movimenti = [...(dati.movimenti || [])].sort((a, b) => String(a.data).localeCompare(String(b.data)));\nconst non_riconciliati = [];\nconst anomalie_incassi = [];\nconst applica = (r, mov, conf) => {\n  r.fattura.incassi.push({ id_mov: mov.id_mov, data: mov.data, importo: mov.importo, confidenza: conf });\n  r.fattura.pagato = r2(r.fattura.pagato + mov.importo);\n  if (!stessoNome(mov.ordinante, r.cliente)) anomalie_incassi.push(`${mov.id_mov}: ordinante \"${mov.ordinante}\" diverso dal cliente \"${r.cliente}\" (fattura ${r.fattura.numero})`);\n};\n\nfor (const mov of movimenti) {\n  // 1) numero fattura in causale\n  const trovati = (String(mov.causale).match(/ft[\\s\\-_\\/]*\\d{4}[\\s\\-_\\/]*\\d+/gi) || []).map(norm);\n  const hit = trovati.map(n => perNumero[n]).find(Boolean);\n  if (hit) { applica(hit, mov, 'alta'); continue; }\n  // 2) nome + importo esatto sul residuo, fatture già emesse alla data dell'incasso\n  const cand = righe.filter(r => r.fattura && r.fattura.data_emissione <= mov.data && residuo(r) > 0.01\n    && stessoNome(mov.ordinante, r.cliente) && Math.abs(residuo(r) - mov.importo) < 0.01);\n  if (cand.length === 1) { applica(cand[0], mov, 'media (nome + importo)'); continue; }\n  non_riconciliati.push({ ...mov, motivo: cand.length > 1 ? 'Più fatture compatibili' : 'Nessuna fattura compatibile' });\n}\n\n// ---- Suggerimenti AI per i movimenti non riconciliati (solo modo live) ----\nlet suggerimenti_ai = [];\nif (cfg.modo === 'live' && cfg.anthropic_api_key && non_riconciliati.length) {\n  const aperte = righe.filter(r => r.fattura && residuo(r) > 0.01).map(r => ({\n    numero: r.fattura.numero, cliente: r.cliente, data: r.fattura.data_emissione, totale: r.fattura.totale, residuo: residuo(r)\n  }));\n  const prompt = 'Sei un assistente di contabilita clienti. Per ogni movimento bancario indica a quale fattura aperta si riferisce, se ce n\\'e una plausibile. ' +\n    'Rispondi SOLO con un array JSON: [{\"id_mov\": \"...\", \"numero_fattura\": \"... oppure null\", \"confidenza\": \"alta|media|bassa\", \"motivazione\": \"breve\"}]. ' +\n    'Non inventare: se non sei ragionevolmente sicuro usa numero_fattura null.\\n\\nMOVIMENTI:\\n' + JSON.stringify(non_riconciliati) +\n    '\\n\\nFATTURE APERTE:\\n' + JSON.stringify(aperte);\n  try {\n    const resp = await this.helpers.httpRequest({\n      method: 'POST', url: 'https://api.anthropic.com/v1/messages',\n      headers: { 'x-api-key': cfg.anthropic_api_key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },\n      body: { model: cfg.modello, max_tokens: 2000, messages: [{ role: 'user', content: prompt }] }, json: true\n    });\n    const text = (resp.content || []).filter(b => b.type === 'text').map(b => b.text).join('');\n    const m = text.match(/\\[[\\s\\S]*\\]/);\n    if (m) suggerimenti_ai = JSON.parse(m[0]);\n  } catch (e) { anomalie_incassi.push('Suggerimenti AI non disponibili: ' + e.message); }\n}\n\n// ---- Stato finale di ogni riga + righe piatte per i report ----------------\nconst soglia = cfg.giorni_soglia_sollecito;\nconst piano = righe.map(r => {\n  const f = r.fattura;\n  let stato = '', azione = '', scadenza = '', incassato = 0, res = 0, dataSaldo = '', ritardo = '';\n  const note = [...r.note];\n  if (!f) {\n    if (r.stato_emissione === 'da_fatturare') {\n      stato = 'da_fatturare'; azione = 'Emettere la fattura (inclusa nella distinta)';\n      note.push(`Trigger scattato il ${r.data_trigger}: ${r.ritardo_emissione} gg fa`);\n    } else {\n      stato = 'non_ancora_dovuta';\n      if (r.preavviso_scadenza != null) azione = `Preparare la fattura: scadenza massima fra ${r.preavviso_scadenza} gg (${r.scadenza_massima})`;\n      else if (r.data_trigger) azione = `Fatturare dal ${r.data_trigger}`;\n    }\n  } else {\n    scadenza = addDays(f.data_emissione, r.giorni_pagamento);\n    incassato = f.pagato; res = residuo(r);\n    if (res < -0.01) note.push('Incassato più del dovuto: verificare');\n    if (res <= 0.01) {\n      const ultimo = f.incassi.map(i => i.data).sort().pop();\n      dataSaldo = ultimo;\n      const g = diff(ultimo, scadenza);\n      if (g > 0) { stato = 'incassata_in_ritardo'; ritardo = g; note.push(`Saldata con ${g} gg di ritardo`); }\n      else stato = 'incassata';\n    } else if (oggi <= scadenza) {\n      stato = 'emessa_in_attesa'; azione = `Attendere l'incasso (scadenza ${scadenza})`;\n    } else {\n      ritardo = diff(oggi, scadenza);\n      if (ritardo > soglia) { stato = 'scaduta_oltre_soglia'; azione = `Valutare PEC ex art. 7.3 (ritardo ${ritardo} gg)`; }\n      else { stato = 'scaduta'; azione = `Inviare sollecito (ritardo ${ritardo} gg)`; }\n    }\n  }\n  return {\n    contratto: r.id_contratto, cliente: r.cliente, piva: r.piva, riga: r.codice, descrizione: r.descrizione,\n    trigger_tipo: r.trigger_tipo, data_trigger: r.data_trigger || '', scadenza_massima_fatturazione: r.scadenza_massima || '',\n    imponibile: r.imponibile, iva_perc: r.iva_perc, iva: r.iva, totale: r.totale,\n    stato, azione,\n    fattura_numero: f ? f.numero : '', fattura_data: f ? f.data_emissione : '', scadenza_pagamento: scadenza,\n    incassato, residuo: f ? res : '', data_saldo: dataSaldo, giorni_ritardo: ritardo,\n    giorni_pagamento: r.giorni_pagamento, iban: r.iban, ritardo_emissione: r.ritardo_emissione ?? '',\n    preavviso_scadenza: r.preavviso_scadenza ?? '',\n    note: note.join(' | ')\n  };\n});\n\nreturn [{ json: { piano, anomalie_contratti, fatture_non_riconducibili, non_riconciliati, suggerimenti_ai, anomalie_incassi, oggi } }];\n"
+      }
+    },
+    {
+      "id": "21ca658a-4ee2-40cb-b1aa-39b0bc056d07",
+      "name": "Piano completo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2060,
+        120
+      ],
+      "parameters": {
+        "jsCode": "// PIANO COMPLETO: una riga per ogni fattura prevista, con stato e azione\nconst { piano } = $input.first().json;\nconst ordineStato = { scaduta_oltre_soglia: 0, scaduta: 1, da_fatturare: 2, emessa_in_attesa: 3, non_ancora_dovuta: 4, incassata_in_ritardo: 5, incassata: 6 };\nconst righe = [...piano].sort((a, b) => (ordineStato[a.stato] - ordineStato[b.stato]) || a.contratto.localeCompare(b.contratto));\nreturn righe.map(r => ({ json: {\n  Contratto: r.contratto, Cliente: r.cliente, Riga: r.riga, Descrizione: r.descrizione,\n  Trigger: r.trigger_tipo, 'Data trigger': r.data_trigger, 'Scadenza massima fatturazione': r.scadenza_massima_fatturazione,\n  Imponibile: r.imponibile, 'IVA %': r.iva_perc, Totale: r.totale,\n  Stato: r.stato, Azione: r.azione,\n  'N. fattura': r.fattura_numero, 'Data fattura': r.fattura_data, 'Scadenza pagamento': r.scadenza_pagamento,\n  Incassato: r.incassato, Residuo: r.residuo, 'Data saldo': r.data_saldo, 'Giorni ritardo': r.giorni_ritardo,\n  Note: r.note\n} }));\n"
+      }
+    },
+    {
+      "id": "b63e730e-ac3c-419e-bd99-23a48b793cd5",
+      "name": "Excel piano",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2280,
+        120
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "piano_fatturazione.xlsx",
+          "sheetName": "Piano"
+        }
+      }
+    },
+    {
+      "id": "98091365-13e6-4a22-b515-904dac6caad4",
+      "name": "Distinta da fatturare",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2060,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// DISTINTA DA FATTURARE: bozza delle fatture da emettere (formato adatto all'import in Sibil)\n// Include le righe già dovute e quelle con scadenza massima vicina (da preparare).\nconst { piano, oggi } = $input.first().json;\nconst P = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };\nconst addDays = (s, n) => { const d = P(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };\n\nconst daEmettere = piano.filter(r => r.stato === 'da_fatturare' || (r.stato === 'non_ancora_dovuta' && r.preavviso_scadenza !== ''));\nif (!daEmettere.length) return [{ json: { Messaggio: 'Nessuna fattura da emettere alla data ' + oggi } }];\n\nreturn daEmettere.map(r => ({ json: {\n  Priorita: r.stato === 'da_fatturare' ? 'EMETTERE ORA' : `PREPARARE (scadenza massima fra ${r.preavviso_scadenza} gg)`,\n  Cliente: r.cliente, 'P.IVA': r.piva,\n  'Descrizione riga': `${r.descrizione} (rif. contratto ${r.contratto})`,\n  Imponibile: r.imponibile, 'Aliquota IVA %': r.iva_perc, 'IVA': r.iva, 'Totale documento': r.totale,\n  'Data emissione suggerita': r.stato === 'da_fatturare' ? oggi : r.scadenza_massima_fatturazione,\n  'Termini pagamento (gg)': r.giorni_pagamento,\n  'Scadenza pagamento': addDays(r.stato === 'da_fatturare' ? oggi : r.scadenza_massima_fatturazione, r.giorni_pagamento),\n  IBAN: r.iban,\n  Note: r.note\n} }));\n"
+      }
+    },
+    {
+      "id": "1b96ca32-7462-4f02-b190-271545e1699f",
+      "name": "Excel distinta",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2280,
+        300
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "distinta_da_fatturare.xlsx",
+          "sheetName": "Distinta"
+        }
+      }
+    },
+    {
+      "id": "44003865-4824-4fa7-b305-300784be0901",
+      "name": "Azioni e bozze",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2060,
+        480
+      ],
+      "parameters": {
+        "jsCode": "// ============================================================\n// AZIONI E BOZZE: tutto ciò che richiede un intervento, in ordine di priorità.\n// Le bozze (solleciti, PEC) NON vengono inviate: le approva una persona.\n// ============================================================\nconst { piano, anomalie_contratti, fatture_non_riconducibili, non_riconciliati, suggerimenti_ai, anomalie_incassi, oggi } = $input.first().json;\nconst eur = n => Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });\nconst out = [];\nconst add = (priorita, tipo, cliente, riferimento, oggetto, testo) => out.push({ priorita, tipo, cliente, riferimento, oggetto, testo });\n\nfor (const r of piano) {\n  if (r.stato === 'scaduta_oltre_soglia') {\n    add(1, 'PEC (bozza)', r.cliente, `${r.fattura_numero} - ${r.contratto}`, `Diffida ad adempiere - fattura ${r.fattura_numero}`,\n      `Spett.le ${r.cliente},\\nla fattura ${r.fattura_numero} del ${r.fattura_data}, scaduta il ${r.scadenza_pagamento}, risulta non saldata per ${eur(r.residuo)} (ritardo: ${r.giorni_ritardo} giorni).\\n` +\n      `Decorsi oltre 10 giorni dalla scadenza, ai sensi dell'art. 7.3 delle condizioni generali del contratto ${r.contratto}, Complaion S.r.l. si riserva la facolta di avvalersi dell'eccezione di inadempimento (art. 1460 c.c.) e di sospendere l'erogazione del servizio.\\n` +\n      `La invitiamo a provvedere al pagamento entro [__] giorni.\\nDistinti saluti`);\n  } else if (r.stato === 'scaduta') {\n    add(2, 'Sollecito email (bozza)', r.cliente, `${r.fattura_numero} - ${r.contratto}`, `Sollecito di pagamento - fattura ${r.fattura_numero}`,\n      `Buongiorno,\\nci risulta ancora aperta la fattura ${r.fattura_numero} del ${r.fattura_data}, scaduta il ${r.scadenza_pagamento}, per ${eur(r.residuo)}.\\nPotete verificare e confermarci la data prevista di pagamento? Se avete gia disposto il bonifico, ignorate questo messaggio.\\nGrazie e buon lavoro`);\n  } else if (r.stato === 'da_fatturare') {\n    add(2, 'Emettere fattura', r.cliente, `${r.contratto} - ${r.riga}`, `${r.descrizione}: ${eur(r.imponibile)} + IVA`,\n      `Trigger scattato il ${r.data_trigger} (${r.ritardo_emissione} gg fa). Riga presente nella distinta da fatturare.`);\n  } else if (r.stato === 'non_ancora_dovuta' && r.preavviso_scadenza !== '') {\n    add(3, 'Preparare fattura', r.cliente, `${r.contratto} - ${r.riga}`, `${r.descrizione}: ${eur(r.imponibile)} + IVA`,\n      `Scadenza massima di fatturazione il ${r.scadenza_massima_fatturazione} (fra ${r.preavviso_scadenza} gg). Se la milestone non si chiude prima, la fattura va emessa comunque.`);\n  }\n  if (r.note.includes('diverso dal contratto')) {\n    add(2, 'Verificare fattura', r.cliente, `${r.fattura_numero} - ${r.contratto}`, 'Importo fattura diverso dal contratto', r.note);\n  }\n}\nnon_riconciliati.forEach(m => {\n  const s = (suggerimenti_ai || []).find(x => x.id_mov === m.id_mov);\n  add(2, 'Incasso da riconciliare', m.ordinante, m.id_mov, `${eur(m.importo)} del ${m.data} - \"${m.causale}\"`,\n    `${m.motivo}.` + (s ? ` Suggerimento AI (da confermare): ${s.numero_fattura || 'nessuna fattura'} - confidenza ${s.confidenza} - ${s.motivazione}` : ' (In modo live Claude propone un abbinamento.)'));\n});\nfatture_non_riconducibili.forEach(f => add(2, 'Fattura non riconducibile', f.cliente, f.numero, `${eur(f.imponibile)} del ${f.data_emissione}`, f.motivo));\nanomalie_incassi.forEach(a => add(3, 'Anomalia incassi', '', '', a, ''));\nanomalie_contratti.forEach(a => add(3, 'Anomalia contratto', a.cliente, a.id_contratto, a.anomalia, ''));\n\nout.sort((a, b) => a.priorita - b.priorita);\nconst lab = { 1: 'ALTA', 2: 'MEDIA', 3: 'BASSA' };\nreturn out.map(o => ({ json: { Priorita: lab[o.priorita], Tipo: o.tipo, Cliente: o.cliente, Riferimento: o.riferimento, Oggetto: o.oggetto, Testo: o.testo } }));\n"
+      }
+    },
+    {
+      "id": "f08593c9-60ba-4427-8f31-1eeba9bfa9c5",
+      "name": "Nota 15",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        20
+      ],
+      "parameters": {
+        "content": "## Workflow fatturazione attiva Complaion\n**Contratti → distinta fatture → verifica emissione → verifica incassi.**\n\nParti da **Avvia** (Execute workflow). Di default gira in **modo demo** sui 4 contratti già estratti: non serve nessuna chiave.\n\nPer usare i tuoi PDF: nodo **Configurazione** → modo 'live' + tua API key Anthropic.",
+        "width": 560,
+        "height": 220,
+        "color": 7
+      }
+    },
+    {
+      "id": "cc0df36c-7383-4e29-ba87-ef1a1865791f",
+      "name": "Nota 16",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -60
+      ],
+      "parameters": {
+        "content": "### Estrazione (AI)\nSolo in modo live: Claude legge ogni PDF e restituisce lo stesso JSON dei 'Contratti demo'. Segnala anche le anomalie del contratto.",
+        "width": 480,
+        "height": 130,
+        "color": 4
+      }
+    },
+    {
+      "id": "7d8aff49-44bd-4455-bb59-032a11e145e5",
+      "name": "Nota 17",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        540
+      ],
+      "parameters": {
+        "content": "### Logica deterministica (no AI)\nDate, importi e IVA sono calcolati dal codice, non dall'AI: i 4 trigger sono **firma**, **milestone**, **milestone con scadenza massima**, **relativo a una fattura**.",
+        "width": 500,
+        "height": 130,
+        "color": 5
+      }
+    },
+    {
+      "id": "600748a5-8937-461a-a50b-091dcb8702b5",
+      "name": "Nota 18",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2040,
+        600
+      ],
+      "parameters": {
+        "content": "### Output\n- **Piano completo**: stato di ogni fattura prevista\n- **Distinta da fatturare**: bozze da importare in Sibil\n- **Azioni e bozze**: solleciti, PEC, eccezioni (nulla viene inviato: approva una persona)",
+        "width": 560,
+        "height": 150,
+        "color": 6
+      }
+    }
+  ],
+  "connections": {
+    "Avvia": {
+      "main": [
+        [
+          {
+            "node": "Configurazione",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurazione": {
+      "main": [
+        [
+          {
+            "node": "Dati di input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dati di input": {
+      "main": [
+        [
+          {
+            "node": "Modo live?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modo live?": {
+      "main": [
+        [
+          {
+            "node": "Leggi PDF contratti",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Contratti demo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leggi PDF contratti": {
+      "main": [
+        [
+          {
+            "node": "Estrazione con Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estrazione con Claude": {
+      "main": [
+        [
+          {
+            "node": "Schedulazione",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contratti demo": {
+      "main": [
+        [
+          {
+            "node": "Schedulazione",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedulazione": {
+      "main": [
+        [
+          {
+            "node": "Eventi e fatture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventi e fatture": {
+      "main": [
+        [
+          {
+            "node": "Incassi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incassi": {
+      "main": [
+        [
+          {
+            "node": "Piano completo",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Distinta da fatturare",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Azioni e bozze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Piano completo": {
+      "main": [
+        [
+          {
+            "node": "Excel piano",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Distinta da fatturare": {
+      "main": [
+        [
+          {
+            "node": "Excel distinta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

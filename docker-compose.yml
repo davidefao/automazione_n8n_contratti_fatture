@@ -1,0 +1,15 @@
+# Avvio locale di n8n:   docker compose up -d     poi apri http://localhost:5678
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Europe/Rome
+      - TZ=Europe/Rome
+      - N8N_RESTRICT_FILE_ACCESS_TO=/files   # cartella da cui il nodo "Leggi PDF contratti" può leggere
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./files:/files
+volumes:
+  n8n_data:
